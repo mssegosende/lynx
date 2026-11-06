@@ -277,10 +277,12 @@ USERS = [
     (
         Profile("U04", "Harold Quist", 71, "Retired postal worker", "Spokane, WA", "individual",
                 "Manages a rental condo for his sister Grace Quist, who lives overseas. "
-                "The tenant pays him the rent by Zelle and he forwards it to Grace, minus the HOA fee he pays for her."),
+                "The tenant pays him the rent by Zelle and he forwards it to Grace, minus the HOA fee he pays for her. "
+                "Pays monthly dues to the walking club that meets at Hillside Community Hall."),
         Routine("SPOKANE WA",
                 (("PENSION POSTAL RETIREMENT", 2100.00, 1), ("SOC SEC BENEFIT", 1500.00, 3)),
-                utilities("INLAND POWER CO") + (("PINE RIDGE HOA", 150, 150, 5),)),
+                utilities("INLAND POWER CO") + (("PINE RIDGE HOA", 150, 150, 5),),
+                monthly_transfers=(("ZELLE TO HILLSIDE COMMUNITY HALL", (45.00, 45.00, 45.00, 45.00), 20),)),
         rent_forwarding,
     ),
     (
