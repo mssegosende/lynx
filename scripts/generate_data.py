@@ -181,6 +181,20 @@ def card_compromise(user_id):
     ]
 
 
+def home_aide_hours(user_id):
+    label = {"pattern": ESCALATING, "scenario": "home_aide_hours"}
+    return [
+        zelle(user_id, at(1, 30, 17, 0), 320.00, "ZELLE TO ROSA MEDINA", **label),
+        zelle(user_id, at(2, 27, 16, 30), 380.00, "ZELLE TO ROSA MEDINA", **label),
+        zelle(user_id, at(3, 27, 17, 15), 450.00, "ZELLE PAYMENT TO ROSA MEDINA", **label),
+        zelle(user_id, at(4, 24, 16, 45), 540.00, "ZELLE TO ROSA MEDINA", **label),
+    ]
+
+
+def homebound_with_card_compromise(user_id):
+    return card_compromise(user_id) + home_aide_hours(user_id)
+
+
 def anniversary_trip(user_id):
     label = {"pattern": OUT_OF_PROFILE, "scenario": "anniversary_trip"}
     booking = {"scenario": "anniversary_trip"}
@@ -287,12 +301,13 @@ USERS = [
     ),
     (
         Profile("U05", "Agnes Holloway", 80, "Retired nurse", "Duluth, MN", "individual",
-                "Has not traveled abroad in over ten years. "
+                "Has not traveled abroad in over ten years. Since a knee replacement in December she rarely drives; "
+                "a home aide, Rosa Medina, helps her several days a week and Agnes has added hours each month. "
                 "Uses her debit card mostly for groceries and the pharmacy near home."),
         Routine("DULUTH MN",
                 (("PENSION ST LUKES NURSES", 850.00, 1), ("SOC SEC BENEFIT", 1450.00, 3)),
                 utilities("NORTHSHORE ELECTRIC")),
-        card_compromise,
+        homebound_with_card_compromise,
     ),
     (
         Profile("U06", "Leonard Pike", 69, "Retired pharmacist", "Lancaster, PA", "joint",
