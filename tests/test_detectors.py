@@ -2,7 +2,9 @@ import pandas as pd
 import pytest
 
 from lynx.config import BROAD, DETECTION_MODES, STRICT, thresholds_for
+from lynx.detectors import DETECTORS
 from lynx.detectors.escalating import detect_escalating_transfers
+from lynx.detectors.money_mule import detect_money_mule
 from lynx.enrichment import enrich_transactions
 from lynx.loader import load_profiles, load_transactions
 
@@ -153,3 +155,99 @@ def test_broad_mode_flags_dataset_escalation_strict_misses():
     assert DETECTION_MODES[BROAD].escalation_ratio <= case.evidence["escalation_ratio"]
     assert case.evidence["escalation_ratio"] < DETECTION_MODES[STRICT].escalation_ratio
     assert ("U05", "ROSA MEDINA") not in cases_by_recipient(escalation_cases(STRICT))
+
+
+def make_activity(user_id, rows):
+    frame = pd.DataFrame(
+        [
+            {
+                "transaction_id": f"X{number:03d}",
+                "user_id": user_id,
+                "date": pd.Timestamp(date),
+                "amount": amount,
+                "type": kind,
+                "raw_description": description,
+                "category": "transfer",
+                "channel": "Zelle" if "ZELLE" in description else "ACH",
+            }
+            for number, (date, amount, kind, description) in enumerate(rows, start=1)
+        ]
+    )
+    return enrich_transactions(frame)
+
+
+def mule_cases(mode, transactions=TRANSACTIONS, profiles=PROFILES):
+    return detect_money_mule(transactions, profiles, thresholds_for(mode))
+
+
+def mule_case_of(user_id, mode):
+    return next(case for case in mule_cases(mode) if case.user_id == user_id)
+
+
+def test_money_mule_pairs_every_deposit_with_its_outflow():
+    case = mule_case_of("U03", STRICT)
+
+    assert case.evidence["pair_count"] == 4
+    assert len(case.transaction_ids) == 8
+
+
+def test_broad_mode_flags_mule_case_strict_misses():
+    assert "U09" not in {case.user_id for case in mule_cases(STRICT)}
+    case = mule_case_of("U09", BROAD)
+
+    assert case.evidence["pair_count"] == 2
+    assert case.evidence["max_hours_to_forward"] > DETECTION_MODES[STRICT].forwarding_window_hours
+    assert case.evidence["forwarded_share"] < DETECTION_MODES[STRICT].minimum_forwarded_share
+
+
+@pytest.mark.parametrize("mode", [STRICT, BROAD])
+def test_club_dues_do_not_pair_with_income(mode):
+    hall_ids = set(TRANSACTIONS.loc[TRANSACTIONS["recipient_name"] == "HILLSIDE COMMUNITY HALL", "transaction_id"])
+    flagged_ids = {transaction_id for case in mule_cases(mode) for transaction_id in case.transaction_ids}
+
+    assert len(hall_ids) == 4
+    assert not hall_ids & flagged_ids
+
+
+def test_outflow_is_paired_with_the_most_recent_deposit():
+    transactions = make_activity("U99", [
+        ("2026-01-01 06:00", 2100, "credit", "PENSION PMT"),
+        ("2026-01-02 08:30", 1650, "credit", "ZELLE FROM MAYA ORTIZ"),
+        ("2026-01-02 19:00", 1500, "debit", "ZELLE TO NINA PRICE"),
+    ])
+
+    case, = mule_cases(BROAD, transactions, one_user_profiles("U99"))
+    assert case.transaction_ids == ("X002", "X003")
+
+
+def test_one_outflow_forwards_at_most_one_deposit():
+    transactions = make_activity("U99", [
+        ("2026-01-01 06:00", 1600, "credit", "PENSION PMT"),
+        ("2026-01-01 09:00", 1550, "credit", "ACH DEPOSIT REFUND"),
+        ("2026-01-02 10:00", 1500, "debit", "ZELLE TO NINA PRICE"),
+    ])
+
+    case, = mule_cases(BROAD, transactions, one_user_profiles("U99"))
+    assert case.evidence["pair_count"] == 1
+    assert len(case.transaction_ids) == 2
+
+
+def test_outflow_larger_than_deposit_is_not_forwarding():
+    transactions = make_activity("U99", [
+        ("2026-01-01 06:00", 1000, "credit", "PENSION PMT"),
+        ("2026-01-01 18:00", 1200, "debit", "ZELLE TO NINA PRICE"),
+    ])
+
+    assert mule_cases(BROAD, transactions, one_user_profiles("U99")) == []
+
+
+@pytest.mark.parametrize("mode", [STRICT, BROAD])
+def test_transaction_ids_in_a_case_are_unique(mode):
+    for detector in DETECTORS:
+        for case in detector(TRANSACTIONS, PROFILES, thresholds_for(mode)):
+            assert len(case.transaction_ids) == len(set(case.transaction_ids)), (detector.__name__, case.user_id)
+
+
+@pytest.mark.parametrize("mode, expected", [(STRICT, {"U03", "U04"}), (BROAD, {"U03", "U04", "U09"})])
+def test_dataset_money_mule_cases_are_the_designed_ones(mode, expected):
+    assert {case.user_id for case in mule_cases(mode)} == expected

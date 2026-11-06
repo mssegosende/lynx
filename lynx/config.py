@@ -8,16 +8,25 @@ BROAD = "broad"
 class DetectionThresholds:
     minimum_transfer_count: int
     escalation_ratio: float
+    forwarding_window_hours: int
+    minimum_forwarded_share: float
+    minimum_forwarded_pairs: int
 
 
 DETECTION_MODES = {
     STRICT: DetectionThresholds(
         minimum_transfer_count=3,
         escalation_ratio=2.0,
+        forwarding_window_hours=48,
+        minimum_forwarded_share=0.8,
+        minimum_forwarded_pairs=2,
     ),
     BROAD: DetectionThresholds(
         minimum_transfer_count=3,
         escalation_ratio=1.5,
+        forwarding_window_hours=72,
+        minimum_forwarded_share=0.6,
+        minimum_forwarded_pairs=1,
     ),
 }
 
