@@ -5,8 +5,9 @@ from lynx.config import BROAD, DETECTION_MODES, STRICT, thresholds_for
 from lynx.detectors import DETECTORS
 from lynx.detectors.escalating import detect_escalating_transfers
 from lynx.detectors.money_mule import detect_money_mule
+from lynx.detectors.out_of_profile import detect_out_of_profile_spending
 from lynx.enrichment import enrich_transactions
-from lynx.loader import load_profiles, load_transactions
+from lynx.loader import DATA_DIRECTORY, load_profiles, load_transactions
 
 TRANSACTIONS = enrich_transactions(load_transactions())
 PROFILES = load_profiles()
@@ -251,3 +252,72 @@ def test_transaction_ids_in_a_case_are_unique(mode):
 @pytest.mark.parametrize("mode, expected", [(STRICT, {"U03", "U04"}), (BROAD, {"U03", "U04", "U09"})])
 def test_dataset_money_mule_cases_are_the_designed_ones(mode, expected):
     assert {case.user_id for case in mule_cases(mode)} == expected
+
+
+def spending_cases(mode, transactions=TRANSACTIONS, profiles=PROFILES):
+    return detect_out_of_profile_spending(transactions, profiles, thresholds_for(mode))
+
+
+def spending_case_of(user_id, mode):
+    return next(case for case in spending_cases(mode) if case.user_id == user_id)
+
+
+def descriptions_of(transaction_ids):
+    return set(TRANSACTIONS.loc[TRANSACTIONS["transaction_id"].isin(transaction_ids), "raw_description"])
+
+
+def test_incident_grouping_adds_small_charges_from_same_incident():
+    case = spending_case_of("U05", STRICT)
+    descriptions = descriptions_of(case.transaction_ids)
+
+    assert case.evidence["incident_charge_count"] == 3
+    assert {
+        "POS KAVARNA LIPA PRAHA CZ",
+        "POS BAR NOVA PRAHA CZ",
+        "POS RAIL TICKETS BUDAPEST HU",
+    } <= descriptions
+    assert case.evidence["locations"] == ["CZ", "HU"]
+
+
+def test_incident_grouping_skips_routine_charges_in_window():
+    case = spending_case_of("U05", STRICT)
+    descriptions = descriptions_of(case.transaction_ids)
+
+    assert "POS HILLTOP GROCERS DULUTH MN" not in descriptions
+    assert "POS CORNERSTONE PHARMACY DULUTH MN" not in descriptions
+
+
+def test_home_location_case_groups_no_incident_charges():
+    case = spending_case_of("U10", BROAD)
+
+    assert case.evidence["incident_charge_count"] == 0
+    assert len(case.transaction_ids) == 1
+
+
+def test_broad_mode_flags_spending_case_strict_misses():
+    assert "U10" not in {case.user_id for case in spending_cases(STRICT)}
+    case = spending_case_of("U10", BROAD)
+
+    assert DETECTION_MODES[BROAD].spending_to_income_ratio <= case.evidence["window_to_monthly_income"]
+    assert case.evidence["window_to_monthly_income"] < DETECTION_MODES[STRICT].spending_to_income_ratio
+
+
+@pytest.mark.parametrize("mode, expected", [(STRICT, {"U05", "U06"}), (BROAD, {"U05", "U06", "U10"})])
+def test_dataset_spending_cases_are_the_designed_ones(mode, expected):
+    assert {case.user_id for case in spending_cases(mode)} == expected
+
+
+def test_every_pattern_has_a_real_case_and_a_decoy():
+    labels = pd.read_csv(DATA_DIRECTORY / "labels.csv").set_index("transaction_id")["label"]
+    outcomes = {}
+    for detector in DETECTORS:
+        for case in detector(TRANSACTIONS, PROFILES, thresholds_for(BROAD)):
+            case_labels = set(labels.loc[list(case.transaction_ids)])
+            outcome = "decoy" if case_labels == {"benign"} else "real"
+            outcomes.setdefault(case.pattern, set()).add(outcome)
+
+    assert outcomes == {
+        "escalating_transfers": {"real", "decoy"},
+        "money_mule": {"real", "decoy"},
+        "out_of_profile_spending": {"real", "decoy"},
+    }

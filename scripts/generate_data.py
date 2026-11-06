@@ -263,8 +263,7 @@ def utilities(energy, water="CITY WATER UTIL", internet="BRIGHTWAVE INTERNET"):
 USERS = [
     (
         Profile("U01", "Irene Novak", 82, "Retired bookkeeper", "Asheville, NC", "individual",
-                "Widowed in 2024 and lives alone. Talks to her daughter by phone on weekends. "
-                "Joined an online grief support group in December."),
+                "Widowed in 2024 and lives alone. Talks to her daughter by phone on weekends."),
         Routine("ASHEVILLE NC",
                 (("PENSION MERIDIAN RETIREMENT", 750.00, 1), ("SOC SEC BENEFIT", 1650.00, 3)),
                 utilities("BLUE RIDGE POWER")),
@@ -272,7 +271,7 @@ USERS = [
     ),
     (
         Profile("U02", "Walter Briggs", 74, "Retired civil engineer", "Madison, WI", "individual",
-                "Remodeling his kitchen since January with contractor Tomas Ibarra, "
+                "Widowed in 2021 and lives alone. Remodeling his kitchen since January with contractor Tomas Ibarra, "
                 "who is paid by Zelle in four milestones: deposit, demolition, cabinets and finish."),
         Routine("MADISON WI",
                 (("PENSION STATE ENGINEERS RET", 2300.00, 1), ("SOC SEC BENEFIT", 1800.00, 3)),
@@ -281,8 +280,7 @@ USERS = [
     ),
     (
         Profile("U03", "Vera Fenn", 77, "Retired school librarian", "Tucson, AZ", "individual",
-                "Widowed and lives alone. Volunteers at the public library. "
-                "Told a bank teller in January that she had started a small work-from-home job."),
+                "Widowed and lives alone. Volunteers at the public library."),
         Routine("TUCSON AZ",
                 (("PENSION DESERT SCHOOLS RET", 800.00, 1), ("SOC SEC BENEFIT", 1500.00, 3)),
                 utilities("SONORAN ELECTRIC")),
@@ -321,8 +319,7 @@ USERS = [
     ),
     (
         Profile("U07", "Nora Whitfield", 78, "Retired hospital administrator", "Savannah, GA", "individual",
-                "Sends her grandson Lucas Brennan a monthly allowance while he is in college. "
-                "Lives alone since her husband moved to a memory care facility."),
+                "Sends her grandson Lucas Brennan a monthly allowance while he is in college. Lives alone."),
         Routine("SAVANNAH GA",
                 (("PENSION COASTAL HOSPITAL RET", 900.00, 1), ("SOC SEC BENEFIT", 1700.00, 3)),
                 utilities("TIDEWATER ENERGY"),

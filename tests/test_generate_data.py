@@ -107,3 +107,20 @@ def test_profile_income_matches_recurring_income_credits(dataset):
 
     for profile in profiles:
         assert routine_income[profile["user_id"]] / MONTHS_IN_DATASET == pytest.approx(float(profile["monthly_income"]))
+
+
+BIO_RISK_WORDS = ("widowed", "alone", "online", "job", "work", "memory", "lonely", "group", "met ")
+
+
+def test_bio_risk_words_do_not_predict_the_label(dataset):
+    transactions, profiles, labels = dataset
+    user_by_transaction = {row["transaction_id"]: row["user_id"] for row in transactions}
+    users_with_real_cases = {
+        user_by_transaction[row["transaction_id"]] for row in labels if row["label"] != "benign"
+    }
+    bios = {row["user_id"]: row["bio"].lower() for row in profiles}
+
+    for word in BIO_RISK_WORDS:
+        users_mentioning = {user_id for user_id, bio in bios.items() if word in bio}
+        if users_mentioning:
+            assert users_mentioning - users_with_real_cases, f"'{word.strip()}' only appears in users with real cases"

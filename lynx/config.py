@@ -11,6 +11,9 @@ class DetectionThresholds:
     forwarding_window_hours: int
     minimum_forwarded_share: float
     minimum_forwarded_pairs: int
+    unusual_amount_multiplier: float
+    spending_window_days: int
+    spending_to_income_ratio: float
 
 
 DETECTION_MODES = {
@@ -20,6 +23,9 @@ DETECTION_MODES = {
         forwarding_window_hours=48,
         minimum_forwarded_share=0.8,
         minimum_forwarded_pairs=2,
+        unusual_amount_multiplier=3,
+        spending_window_days=10,
+        spending_to_income_ratio=1.0,
     ),
     BROAD: DetectionThresholds(
         minimum_transfer_count=3,
@@ -27,6 +33,9 @@ DETECTION_MODES = {
         forwarding_window_hours=72,
         minimum_forwarded_share=0.6,
         minimum_forwarded_pairs=1,
+        unusual_amount_multiplier=3,
+        spending_window_days=10,
+        spending_to_income_ratio=0.5,
     ),
 }
 
