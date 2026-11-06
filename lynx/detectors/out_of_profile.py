@@ -12,6 +12,14 @@ def location_code(description):
     return last_word if len(last_word) == 2 and last_word.isalpha() else None
 
 
+def has_online_marker(description):
+    return any(word == "ONLINE" or word.startswith("WWW.") or word.endswith(".COM") for word in description.split())
+
+
+def is_card_not_present(description):
+    return has_online_marker(description) or location_code(description) is None
+
+
 def home_location_code(profile_location):
     return profile_location.split(",")[-1].strip()
 
@@ -29,18 +37,27 @@ def find_heaviest_window(charges, window_days):
 
 
 def find_incident_charges(user_spending, heaviest_window, home_code, window_days):
-    flagged_codes = {location_code(description) for description in heaviest_window["raw_description"]}
-    incident_codes = flagged_codes - {None, home_code}
-    if not incident_codes:
-        return user_spending.iloc[0:0]
-
     window_start = heaviest_window["date"].min()
     window_end = window_start + pd.Timedelta(days=window_days)
-    in_window = user_spending[(user_spending["date"] >= window_start) & (user_spending["date"] < window_end)]
-    is_card = in_window["channel"] == CARD_CHANNEL
-    same_location = in_window["raw_description"].apply(lambda description: location_code(description) in incident_codes)
-    not_flagged = ~in_window["transaction_id"].isin(heaviest_window["transaction_id"])
-    return in_window[is_card & same_location & not_flagged]
+    card_charges = user_spending[user_spending["channel"] == CARD_CHANNEL]
+    candidates = card_charges[
+        (card_charges["date"] >= window_start)
+        & (card_charges["date"] < window_end)
+        & ~card_charges["transaction_id"].isin(heaviest_window["transaction_id"])
+    ]
+    flagged_descriptions = heaviest_window.loc[heaviest_window["channel"] == CARD_CHANNEL, "raw_description"]
+
+    away_codes = {location_code(description) for description in flagged_descriptions} - {None, home_code}
+    is_away_incident = candidates["raw_description"].apply(lambda description: location_code(description) in away_codes)
+
+    is_online_incident = pd.Series(False, index=candidates.index)
+    if any(is_card_not_present(description) for description in flagged_descriptions):
+        known_merchants = set(card_charges.loc[card_charges["date"] < window_start, "raw_description"])
+        is_online_incident = candidates["raw_description"].apply(
+            lambda description: is_card_not_present(description) and description not in known_merchants
+        )
+
+    return candidates[is_away_incident.astype(bool) | is_online_incident.astype(bool)]
 
 
 def detect_out_of_profile_spending(transactions, profiles, thresholds):
@@ -81,6 +98,7 @@ def detect_out_of_profile_spending(transactions, profiles, thresholds):
                     "largest_charge": float(heaviest_window["amount"].max()),
                     "window_to_monthly_income": round(float(window_total / profile["monthly_income"]), 2),
                     "locations": sorted({location_code(description) for description in case_charges["raw_description"]} - {None}),
+                    "online_charge_count": int(case_charges["raw_description"].apply(has_online_marker).sum()),
                     "merchants": case_charges["raw_description"].tolist(),
                 },
             )

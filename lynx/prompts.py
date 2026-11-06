@@ -39,8 +39,8 @@ PATTERN_DESCRIPTIONS = {
     "escalating_transfers": "Repeated person-to-person transfers to the same recipient, with amounts that grow over time.",
     "money_mule": "Incoming deposits forwarded to a third party soon after they arrive.",
     "out_of_profile_spending": (
-        "A short window of charges far above the user's typical charge, plus smaller charges made "
-        "in the same away-from-home locations during that window."
+        "A short window of charges far above the user's typical charge, plus smaller charges in that window "
+        "made in the same away-from-home locations or at online merchants the user had never used before."
     ),
 }
 

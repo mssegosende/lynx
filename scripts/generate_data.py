@@ -251,6 +251,25 @@ def paycheck_forwarding(user_id):
     ]
 
 
+def online_card_fraud(user_id):
+    label = {"label": "alert", "pattern": OUT_OF_PROFILE, "scenario": "online_card_fraud"}
+    legit = {"scenario": "legit_online_purchase"}
+    return [
+        card(user_id, at(2, 9, 2, 14), 1280.00, "WWW.VOLTAGADGETS.COM", "shopping", **label),
+        card(user_id, at(2, 9, 2, 20), 9.99, "WWW.QUICKSTREAM.COM", "entertainment", **label),
+        card(user_id, at(2, 9, 2, 31), 960.00, "WWW.VOLTAGADGETS.COM", "shopping", **label),
+        card(user_id, at(2, 10, 2, 58), 4.99, "WWW.APPVAULT.COM", "entertainment", **label),
+        card(user_id, at(2, 10, 3, 5), 1450.00, "LUXEWATCH ONLINE", "shopping", **label),
+        card(user_id, at(2, 11, 1, 50), 500.00, "GIFTCARD HUB ONLINE", "shopping", **label),
+        card(user_id, at(2, 12, 3, 40), 29.50, "SHIPFAST ONLINE", "shopping", **label),
+        card(user_id, at(2, 13, 14, 20), 38.40, "WWW.GARDENSEEDCO.COM", "shopping", **legit),
+    ]
+
+
+def paycheck_forwarding_and_online_fraud(user_id):
+    return paycheck_forwarding(user_id) + online_card_fraud(user_id)
+
+
 def hearing_aids(user_id):
     label = {"pattern": OUT_OF_PROFILE, "scenario": "hearing_aids"}
     return [card(user_id, at(2, 18, 11, 30), 3400.00, "CLEARSOUND HEARING CTR SANTA FE NM", "medical", **label)]
@@ -342,7 +361,7 @@ USERS = [
         Routine("BOISE ID",
                 (("SOC SEC BENEFIT", 2900.00, 3),),
                 utilities("SNAKE RIVER POWER")),
-        paycheck_forwarding,
+        paycheck_forwarding_and_online_fraud,
     ),
     (
         Profile("U10", "Beatrice Lang", 75, "Retired accountant", "Santa Fe, NM", "individual",

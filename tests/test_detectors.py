@@ -5,7 +5,7 @@ from lynx.config import BROAD, DETECTION_MODES, STRICT, thresholds_for
 from lynx.detectors import DETECTORS
 from lynx.detectors.escalating import detect_escalating_transfers
 from lynx.detectors.money_mule import detect_money_mule
-from lynx.detectors.out_of_profile import detect_out_of_profile_spending
+from lynx.detectors.out_of_profile import detect_out_of_profile_spending, is_card_not_present
 from lynx.enrichment import enrich_transactions
 from lynx.loader import DATA_DIRECTORY, load_profiles, load_transactions
 
@@ -287,7 +287,7 @@ def test_incident_grouping_skips_routine_charges_in_window():
     assert "POS CORNERSTONE PHARMACY DULUTH MN" not in descriptions
 
 
-def test_home_location_case_groups_no_incident_charges():
+def test_physical_home_location_case_groups_no_incident_charges():
     case = spending_case_of("U10", BROAD)
 
     assert case.evidence["incident_charge_count"] == 0
@@ -302,7 +302,7 @@ def test_broad_mode_flags_spending_case_strict_misses():
     assert case.evidence["window_to_monthly_income"] < DETECTION_MODES[STRICT].spending_to_income_ratio
 
 
-@pytest.mark.parametrize("mode, expected", [(STRICT, {"U05", "U06"}), (BROAD, {"U05", "U06", "U10"})])
+@pytest.mark.parametrize("mode, expected", [(STRICT, {"U05", "U06", "U09"}), (BROAD, {"U05", "U06", "U09", "U10"})])
 def test_dataset_spending_cases_are_the_designed_ones(mode, expected):
     assert {case.user_id for case in spending_cases(mode)} == expected
 
@@ -321,3 +321,65 @@ def test_every_pattern_has_a_real_case_and_a_decoy():
         "money_mule": {"real", "decoy"},
         "out_of_profile_spending": {"real", "decoy"},
     }
+
+
+@pytest.mark.parametrize(
+    "description, expected",
+    [
+        ("POS WWW.VOLTAGADGETS.COM", True),
+        ("POS LUXEWATCH ONLINE", True),
+        ("POS ATLANTICA AIRWAYS ONLINE", True),
+        ("POS HILLTOP GROCERS DULUTH MN", False),
+        ("POS HOTEL VLTAVA PRAHA CZ", False),
+    ],
+)
+def test_card_not_present_is_recognized(description, expected):
+    assert is_card_not_present(description) is expected
+
+
+def test_home_state_online_incident_groups_new_online_merchants():
+    case = spending_case_of("U09", STRICT)
+    descriptions = descriptions_of(case.transaction_ids)
+
+    assert {"POS WWW.QUICKSTREAM.COM", "POS WWW.APPVAULT.COM", "POS SHIPFAST ONLINE"} <= descriptions
+    assert case.evidence["locations"] == []
+
+
+def test_online_grouping_includes_legit_new_online_purchase():
+    case = spending_case_of("U09", STRICT)
+
+    assert "POS WWW.GARDENSEEDCO.COM" in descriptions_of(case.transaction_ids)
+
+
+def test_online_grouping_skips_physical_home_charges_and_bills():
+    case = spending_case_of("U09", STRICT)
+    case_rows = TRANSACTIONS[TRANSACTIONS["transaction_id"].isin(case.transaction_ids)]
+    window_start = case_rows["date"].min()
+    window_end = window_start + pd.Timedelta(days=DETECTION_MODES[STRICT].spending_window_days)
+    window = TRANSACTIONS[
+        (TRANSACTIONS["user_id"] == "U09") & (TRANSACTIONS["date"] >= window_start) & (TRANSACTIONS["date"] < window_end)
+    ]
+    home_charges = set(window.loc[window["raw_description"].str.endswith(" BOISE ID"), "transaction_id"])
+    bills = set(window.loc[window["channel"] == "ACH", "transaction_id"])
+
+    assert home_charges and bills
+    assert not (home_charges | bills) & set(case.transaction_ids)
+
+
+def test_online_grouping_skips_online_merchants_used_before_the_window():
+    transactions = make_activity("U99", [
+        ("2026-01-05 10:00", 12.00, "debit", "POS WWW.KNOWNSHOP.COM"),
+        ("2026-01-10 10:00", 40.00, "debit", "POS GREENLEAF MARKET BOISE ID"),
+        ("2026-01-12 10:00", 35.00, "debit", "POS GREENLEAF MARKET BOISE ID"),
+        ("2026-02-09 02:00", 3500.00, "debit", "POS WWW.BIGTICKET.COM"),
+        ("2026-02-09 02:10", 15.00, "debit", "POS WWW.KNOWNSHOP.COM"),
+        ("2026-02-09 02:20", 9.00, "debit", "POS WWW.NEWSHOP.COM"),
+    ]).assign(channel="POS")
+    profiles = one_user_profiles("U99").assign(location="Boise, ID")
+
+    case, = spending_cases(STRICT, transactions, profiles)
+    grouped = set(transactions.loc[transactions["transaction_id"].isin(case.transaction_ids), "raw_description"])
+
+    assert "POS WWW.NEWSHOP.COM" in grouped
+    assert "POS WWW.KNOWNSHOP.COM" not in grouped
+    assert len(case.transaction_ids) == 2
