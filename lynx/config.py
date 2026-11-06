@@ -46,3 +46,16 @@ def thresholds_for(mode):
     if mode not in DETECTION_MODES:
         raise ValueError(f"Unknown detection mode {mode!r}; expected one of {sorted(DETECTION_MODES)}")
     return DETECTION_MODES[mode]
+
+
+WITH_PROFILE = "with_profile"
+WITHOUT_PROFILE = "without_profile"
+PROMPT_VARIANTS = (WITH_PROFILE, WITHOUT_PROFILE)
+
+PRIMARY_MODEL = "gemini-3.5-flash"
+COMPARISON_MODEL = "gemini-3.5-flash-lite"
+TEMPERATURE = 0.0
+MAXIMUM_RETRIES = 3
+RETRY_WAIT_SECONDS = 10
+
+RECENT_HISTORY_DAYS = 30
